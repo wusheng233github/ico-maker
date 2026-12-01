@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICO制作器</title>
+    <link rel="stylesheet" href="https://unpkg.com/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+    <script src="https://unpkg.com/icojs@1.0.2/dist/ico.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/downloadjs/1.4.8/download.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"></script>
+    <script src="https://unpkg.com/vconsole@latest/dist/vconsole.min.js"></script>
+    <style>
+        .resolution-img {
+            max-width: 100%;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-3">ICO制作器</h1>
+        <ul class="list-group mb-3" id="resolutionList"></ul>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 text-nowrap" for="scaleMode">缩放方式</label>
+                <select class="form-select form-select-sm" id="scaleMode" style="width:auto">
+                    <option value="contain" selected>适应（留白）</option>
+                    <option value="cover">裁剪填充</option>
+                    <option value="stretch-fill">拉伸填满</option>
+                </select>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 text-nowrap" for="interpMode">画质</label>
+                <select class="form-select form-select-sm" id="interpMode" style="width:auto">
+                    <option value="high" selected>平滑－高质量</option>
+                    <option value="medium">平滑－中等</option>
+                    <option value="low">平滑－低质量</option>
+                    <option value="nearest">最近邻（无平滑）</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <select class="form-select" id="resolutionSelect">
+                <option value="" disabled selected>请选择分辨率</option>
+                <option value="16">16x16</option>
+                <option value="24">24x24</option>
+                <option value="32">32x32</option>
+                <option value="48">48x48</option>
+                <option value="64">64x64</option>
+                <option value="96">96x96</option>
+                <option value="128">128x128</option>
+                <option value="256">256x256</option>
+                <option value="custom">自定义</option>
+            </select>
+            <button class="btn btn-primary" id="addBtn">添加</button>
+        </div>
+
+        <div class="mt-3">
+            <button class="btn btn-outline-secondary" id="openBtn">打开</button>
+            <button class="btn btn-outline-secondary" id="importBtn">导入</button>
+            <button class="btn btn-outline-secondary" id="exportBtn">导出</button>
+            <div class="btn-group">
+                <button class="btn btn-outline-secondary dropdown-toggle" id="zipExportBtn" data-bs-toggle="dropdown" aria-expanded="false">导出ZIP</button>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="#" id="zipIcoBtn">ICO</a></li>
+                    <li><a class="dropdown-item" href="#" id="zipPngBtn">PNG</a></li>
+                </ul>
+            </div>
+        </div>
+        
+        <img class="img-fluid" alt="基本操作步骤：1.点击导入按钮然后选择要处理的图片 2.勾选需要的分辨率，然后点击确定 3.点击导出按钮，留意下载提示，ico图标制作完成！" src="IMG_20261201_221500.png">
+        
+        <h1>ICO 的特点</h1>
+        <p><b>多尺寸封装</b>：ICO 是 Windows 图标格式，一个 .ico 文件内部可同时打包多种分辨率，系统按场景自动选用最清晰的一帧，避免缩放发虚。</p>
+        <h1>本工具的特点</h1>
+        <p>多分辨率工作区：可一次性自动转换所有需要的尺寸，也可逐一设定图片、提取、删除。</p>
+        <p>可控的缩放策略：提供三种缩放方式——适应留白（contain）、裁剪填充（cover）、拉伸填满（stretch-fill），适配不同原图构图。</p>
+        <p>纯前端本地处理：基于 Bootstrap 5.3 + Canvas + icojs，图片转换在浏览器内完成，不会上传到服务器。</p>
+        <p>图片尺寸无限制：允许输入任意分辨率的图片来生成非标准尺寸 ICO 帧，适合测试用途。</p>
+        <p><small>代码由 AI 生成</small></p>
+    </div>
+
+    <!-- ICO 选帧对话框 -->
+    <div class="modal fade" id="icoFrameModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">选择要导入的图片</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="icoFrameList"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="icoFrameConfirm" disabled>确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分辨率多选对话框 -->
+    <div class="modal fade" id="resolutionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">选择分辨率</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="resolutionCheckList"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="resolutionConfirm">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        new window.VConsole();
+
+        const list = document.getElementById('resolutionList');
+        const select = document.getElementById('resolutionSelect');
+        const addBtn = document.getElementById('addBtn');
+        const openBtn = document.getElementById('openBtn');
+        const importBtn = document.getElementById('importBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const scaleModeSelect = document.getElementById('scaleMode');
+        const interpSelect = document.getElementById('interpMode');
+
+        const STANDARD_RESOLUTIONS = [16, 24, 32, 48, 64, 96, 128, 256];
+
+        const icoFrameModalEl = document.getElementById('icoFrameModal');
+        const resolutionModalEl = document.getElementById('resolutionModal');
+        const icoFrameModal = new bootstrap.Modal(icoFrameModalEl);
+        const resolutionModal = new bootstrap.Modal(resolutionModalEl);
+
+        function getSortValue(item) {
+            const w = parseInt(item.dataset.width);
+            return isNaN(w) ? Infinity : w;
+        }
+
+        function insertListItem(li) {
+            const val = getSortValue(li);
+            const items = list.querySelectorAll('.list-group-item');
+            for (const item of items) {
+                if (getSortValue(item) > val) {
+                    list.insertBefore(li, item);
+                    return;
+                }
+            }
+            list.appendChild(li);
+        }
+
+        async function resizeImage(file, targetWidth, targetHeight) {
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
+            const ctx = canvas.getContext('2d');
+
+            const interp = interpSelect.value;
+            if (interp === 'nearest') {
+                ctx.imageSmoothingEnabled = false;
+            } else {
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = interp;
+            }
+
+            const mode = scaleModeSelect.value;
+
+            if (mode === 'stretch-fill') {
+                ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+            } else if (mode === 'cover') {
+                const ratio = Math.max(targetWidth / bitmap.width, targetHeight / bitmap.height);
+                const w = bitmap.width * ratio;
+                const h = bitmap.height * ratio;
+                ctx.drawImage(bitmap, (targetWidth - w) / 2, (targetHeight - h) / 2, w, h);
+            } else {
+                const ratio = Math.min(targetWidth / bitmap.width, targetHeight / bitmap.height);
+                const w = bitmap.width * ratio;
+                const h = bitmap.height * ratio;
+                ctx.drawImage(bitmap, (targetWidth - w) / 2, (targetHeight - h) / 2, w, h);
+            }
+
+            bitmap.close();
+            return new Promise(resolve => {
+                canvas.toBlob(blob => resolve(blob), 'image/png');
+            });
+        }
+
+        function setPreview(li, blob) {
+            const img = li.querySelector('.resolution-img');
+            if (img.src) URL.revokeObjectURL(img.src);
+            img.src = URL.createObjectURL(blob);
+            img.style.display = 'block';
+            const toggle = li.querySelector('[data-role="item-export-toggle"]');
+            if (toggle) toggle.disabled = false;
+        }
+
+        function createListItem(width, height) {
+            const li = document.createElement('li');
+            li.className = 'list-group-item';
+
+            const img = document.createElement('img');
+            img.className = 'resolution-img d-block';
+            img.alt = '';
+            li.appendChild(img);
+
+            const span = document.createElement('span');
+            span.textContent = width + 'x' + height;
+            span.className = 'd-block text-nowrap';
+            li.appendChild(span);
+
+            if (width && !isNaN(parseInt(width))) {
+                li.dataset.width = width;
+                li.dataset.height = height;
+            }
+
+            const actionRow = document.createElement('div');
+            actionRow.className = 'd-flex align-items-center gap-2 mt-1';
+
+            const setBtn = document.createElement('button');
+            setBtn.className = 'btn btn-sm btn-outline-primary text-nowrap';
+            setBtn.textContent = '设定';
+            setBtn.addEventListener('click', function () {
+                openFileForItem(li);
+            });
+            actionRow.appendChild(setBtn);
+
+            const exportWrap = document.createElement('div');
+            exportWrap.className = 'dropdown';
+
+            const exportToggle = document.createElement('button');
+            exportToggle.className = 'btn btn-sm btn-outline-secondary dropdown-toggle text-nowrap';
+            exportToggle.textContent = '导出';
+            exportToggle.disabled = true;
+            exportToggle.dataset.role = 'item-export-toggle';
+            exportToggle.setAttribute('data-bs-toggle', 'dropdown');
+            exportWrap.appendChild(exportToggle);
+
+            const menu = document.createElement('ul');
+            menu.className = 'dropdown-menu';
+
+            const icoLink = document.createElement('a');
+            icoLink.className = 'dropdown-item';
+            icoLink.href = '#';
+            icoLink.textContent = 'ICO';
+            icoLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                exportItem(li, 'ico');
+            });
+            const icoLi = document.createElement('li');
+            icoLi.appendChild(icoLink);
+            menu.appendChild(icoLi);
+
+            const pngLink = document.createElement('a');
+            pngLink.className = 'dropdown-item';
+            pngLink.href = '#';
+            pngLink.textContent = 'PNG';
+            pngLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                exportItem(li, 'png');
+            });
+            const pngLi = document.createElement('li');
+            pngLi.appendChild(pngLink);
+            menu.appendChild(pngLi);
+
+            // TODO: BMP 导出（浏览器无原生编码 API），暂不提供
+
+            exportWrap.appendChild(menu);
+            actionRow.appendChild(exportWrap);
+
+            // 删除按钮
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn btn-sm btn-outline-danger text-nowrap';
+            delBtn.textContent = '删除';
+            delBtn.addEventListener('click', function () {
+                removeItem(li);
+            });
+            actionRow.appendChild(delBtn);
+
+            li.appendChild(actionRow);
+
+            return li;
+        }
+
+        function removeItem(li) {
+            const width = li.dataset.width;
+            const height = li.dataset.height;
+            if (width && !isNaN(parseInt(width))) {
+                restoreOption(width, height);
+            }
+            const img = li.querySelector('.resolution-img');
+            if (img && img.src) URL.revokeObjectURL(img.src);
+            li.remove();
+        }
+
+        function clearWorkspace() {
+            const items = Array.from(list.querySelectorAll('.list-group-item'));
+            items.forEach(li => removeItem(li));
+        }
+
+        function restoreOption(width, height) {
+            if (select.querySelector('option[value="' + width + '"]')) {
+                select.selectedIndex = 0;
+                return;
+            }
+            const val = parseInt(width);
+            const option = document.createElement('option');
+            option.value = width;
+            option.textContent = width + 'x' + height;
+
+            const options = select.options;
+            let inserted = false;
+            for (let i = 0; i < options.length; i++) {
+                const optVal = parseInt(options[i].value);
+                if (isNaN(optVal)) continue;
+                if (optVal > val) {
+                    select.insertBefore(option, options[i]);
+                    inserted = true;
+                    break;
+                }
+            }
+            if (!inserted) {
+                const customOpt = select.querySelector('option[value="custom"]');
+                if (customOpt) {
+                    select.insertBefore(option, customOpt);
+                } else {
+                    select.appendChild(option);
+                }
+            }
+            select.selectedIndex = 0;
+        }
+
+        function findListItemBySize(w, h) {
+            const items = list.querySelectorAll('.list-group-item');
+            for (const li of items) {
+                if (li.dataset.width === String(w) && li.dataset.height === String(h)) {
+                    return li;
+                }
+            }
+            return null;
+        }
+
+        // 确保指定尺寸的列表项存在（不存在则新建并占用下拉选项），返回该项
+        function ensureListItemBySize(size) {
+            let li = findListItemBySize(size, size);
+            if (!li) {
+                li = createListItem(String(size), String(size));
+                insertListItem(li);
+                const opt = select.querySelector('option[value="' + size + '"]');
+                if (opt) opt.remove();
+                select.selectedIndex = 0;
+            }
+            return li;
+        }
+
+        function openFileForItem(li) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.style.display = 'none';
+            document.body.appendChild(input);
+            const cleanup = () => { input.remove(); };
+            input.addEventListener('cancel', cleanup);
+            input.addEventListener('change', async function (e) {
+                const file = e.target.files[0];
+                if (!file) { cleanup(); return; }
+                const width = li.dataset.width;
+                const height = li.dataset.height;
+                try {
+                    let blob;
+                    if (width && !isNaN(parseInt(width))) {
+                        blob = await resizeImage(file, parseInt(width), parseInt(height));
+                    } else {
+                        blob = file;
+                    }
+                    setPreview(li, blob);
+                } catch (err) {
+                    console.error('处理图片失败:', err);
+                    alert('处理图片失败：' + err.message);
+                }
+                cleanup();
+            });
+            input.click();
+        }
+
+        // 列表项导出时的基准文件名（不含扩展名）
+        function getItemBaseName(li) {
+            let nameSuffix = 'custom';
+            if (li.dataset.width && li.dataset.height) {
+                nameSuffix = li.dataset.width + 'x' + li.dataset.height;
+            }
+            return 'icon-' + nameSuffix;
+        }
+
+        async function exportItem(li, format) {
+            const img = li.querySelector('.resolution-img');
+            if (!img || !img.src || img.style.display === 'none') return;
+
+            const baseName = getItemBaseName(li);
+
+            try {
+                const response = await fetch(img.src);
+                const arrayBuffer = await response.arrayBuffer();
+
+                if (format === 'png') {
+                    const blob = new Blob([arrayBuffer], { type: 'image/png' });
+                    download(blob, baseName + '.png', 'image/png');
+                } else if (format === 'ico') {
+                    const icoBuffer = await ICO.encodeIco([{ buffer: arrayBuffer }]);
+                    const blob = new Blob([icoBuffer], { type: 'image/x-icon' });
+                    download(blob, baseName + '.ico', 'image/x-icon');
+                }
+            } catch (err) {
+                console.error('导出失败:', err);
+                alert('导出失败：' + err.message);
+            }
+        }
+
+        // ===== ZIP 打包导出全部列表项 =====
+        async function exportZip(format) {
+            const items = list.querySelectorAll('.list-group-item');
+            const zip = new JSZip();
+            const usedNames = new Set();
+            const ext = format === 'ico' ? '.ico' : '.png';
+            let count = 0;
+
+            for (const li of items) {
+                const img = li.querySelector('.resolution-img');
+                if (!img || !img.src || img.style.display === 'none') continue;
+
+                try {
+                    const response = await fetch(img.src);
+                    const arrayBuffer = await response.arrayBuffer();
+                    let data = arrayBuffer;
+
+                    if (format === 'ico') {
+                        data = await ICO.encodeIco([{ buffer: arrayBuffer }]);
+                    }
+
+                    const baseName = getItemBaseName(li);
+                    let fileName = baseName + ext;
+                    let n = 1;
+                    while (usedNames.has(fileName)) {
+                        fileName = baseName + '(' + n + ')' + ext;
+                        n++;
+                    }
+                    usedNames.add(fileName);
+
+                    zip.file(fileName, data);
+                    count++;
+                } catch (err) {
+                    console.error('打包图片失败:', err);
+                }
+            }
+
+            if (count === 0) {
+                alert('请至少添加一张图片后再导出');
+                return;
+            }
+
+            try {
+                const blob = await zip.generateAsync({ type: 'blob' });
+                download(blob, 'icons-' + format + '.zip', 'application/zip');
+            } catch (err) {
+                console.error('生成ZIP失败:', err);
+                alert('生成ZIP失败：' + err.message);
+            }
+        }
+
+        document.getElementById('zipIcoBtn').addEventListener('click', function (e) {
+            e.preventDefault();
+            exportZip('ico');
+        });
+
+        document.getElementById('zipPngBtn').addEventListener('click', function (e) {
+            e.preventDefault();
+            exportZip('png');
+        });
+
+        addBtn.addEventListener('click', function () {
+            const selected = select.options[select.selectedIndex];
+            const value = selected.value;
+
+            if (!value || selected.disabled) return;
+
+            if (value === 'custom') {
+                const li = createListItem('', '');
+                li.querySelector('span').textContent = '自定义';
+                list.appendChild(li);
+            } else {
+                const li = createListItem(value, value);
+                insertListItem(li);
+                selected.remove();
+            }
+            select.selectedIndex = 0;
+        });
+
+        // ===== 打开（读取整份 ICO，会清空工作区） =====
+        const icoInput = document.createElement('input');
+        icoInput.type = 'file';
+        icoInput.accept = '.ico,image/x-icon,image/*';
+        icoInput.style.display = 'none';
+        document.body.appendChild(icoInput);
+
+        openBtn.addEventListener('click', function () {
+            icoInput.value = '';
+            icoInput.click();
+        });
+
+        icoInput.addEventListener('change', async function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            let images;
+            try {
+                images = await ICO.decodeIco(await file.arrayBuffer());
+            } catch (err) {
+                console.error('解析ICO失败:', err);
+                alert('解析ICO文件失败，请确认文件为有效的 ICO 文件');
+                return;
+            }
+
+            const hasItems = list.querySelectorAll('.list-group-item').length > 0;
+            if (hasItems) {
+                if (!confirm('工作区不为空，是否丢弃当前内容并读取 ICO？')) {
+                    return;
+                }
+                clearWorkspace();
+            }
+
+            for (const image of images) {
+                const { width, height, buffer } = image;
+                const option = width === height
+                    ? select.querySelector('option[value="' + width + '"]')
+                    : null;
+
+                let li;
+                if (option) {
+                    li = createListItem(String(width), String(height));
+                    insertListItem(li);
+                    option.remove();
+                } else {
+                    li = createListItem('', '');
+                    li.querySelector('span').textContent = '自定义';
+                    list.appendChild(li);
+                }
+
+                // TODO: 如果 icojs 返回的 buffer 非 PNG 编码（如 BMP 帧），预览可能失败，暂不处理
+                setPreview(li, new Blob([buffer], { type: 'image/png' }));
+            }
+
+            select.selectedIndex = 0;
+        });
+
+        // ===== 导入（任意图片，ICO 先单选选帧；不清空工作区） =====
+        const importInput = document.createElement('input');
+        importInput.type = 'file';
+        importInput.accept = 'image/*,.ico';
+        importInput.style.display = 'none';
+        document.body.appendChild(importInput);
+
+        importBtn.addEventListener('click', function () {
+            importInput.value = '';
+            importInput.click();
+        });
+
+        importInput.addEventListener('change', async function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const name = file.name.toLowerCase();
+            const isIco = name.endsWith('.ico') || file.type === 'image/x-icon' || file.type === 'image/vnd.microsoft.icon';
+
+            let blobs = [];
+
+            if (isIco) {
+                let images;
+                try {
+                    images = await ICO.decodeIco(await file.arrayBuffer());
+                } catch (err) {
+                    console.error('解析ICO失败:', err);
+                    alert('解析ICO文件失败，请确认文件为有效的 ICO 文件');
+                    return;
+                }
+
+                const frames = [...images]
+                    .sort((a, b) => (a.width * a.height) - (b.width * b.height));
+
+                const selectedFrame = await showIcoFrameModal(frames);
+                if (!selectedFrame) return;
+
+                // TODO: 如果 buffer 非 PNG 编码，后续 createImageBitmap 可能失败，暂不处理
+                blobs = [new Blob([selectedFrame.buffer], { type: 'image/png' })];
+            } else {
+                blobs = [file];
+            }
+
+            await importImages(blobs);
+        });
+
+        // 单选选帧：返回选中的 frame 或 null（取消）
+        function showIcoFrameModal(frames) {
+            return new Promise(resolve => {
+                const listEl = document.getElementById('icoFrameList');
+                listEl.innerHTML = '';
+
+                const previewUrls = [];
+
+                frames.forEach((frame, i) => {
+                    const blob = new Blob([frame.buffer], { type: 'image/png' });
+                    const url = URL.createObjectURL(blob);
+                    previewUrls.push(url);
+
+                    const wrap = document.createElement('label');
+                    wrap.className = 'd-flex gap-2 align-items-start mb-3 pb-2 border-bottom';
+                    wrap.style.cursor = 'pointer';
+
+                    const radio = document.createElement('input');
+                    radio.type = 'radio';
+                    radio.name = 'icoFrame';
+                    radio.className = 'form-check-input mt-1 flex-shrink-0';
+                    radio.value = String(i);
+                    wrap.appendChild(radio);
+
+                    const content = document.createElement('div');
+                    content.className = 'flex-grow-1';
+
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.style.maxWidth = '100%';
+                    img.style.display = 'block';
+                    content.appendChild(img);
+
+                    const label = document.createElement('div');
+                    label.className = 'mt-1 text-muted small';
+                    label.textContent = frame.width + 'x' + frame.height;
+                    content.appendChild(label);
+
+                    wrap.appendChild(content);
+                    listEl.appendChild(wrap);
+                });
+
+                const confirmBtn = document.getElementById('icoFrameConfirm');
+                confirmBtn.disabled = true;
+                let settled = false;
+
+                const onChange = () => {
+                    confirmBtn.disabled = !listEl.querySelector('input[name="icoFrame"]:checked');
+                };
+
+                const cleanup = () => {
+                    previewUrls.forEach(u => URL.revokeObjectURL(u));
+                    confirmBtn.removeEventListener('click', onConfirm);
+                    listEl.removeEventListener('change', onChange);
+                    icoFrameModalEl.removeEventListener('hidden.bs.modal', onHidden);
+                };
+
+                const onConfirm = () => {
+                    if (settled) return;
+                    const checked = listEl.querySelector('input[name="icoFrame"]:checked');
+                    if (!checked) return;
+                    settled = true;
+                    icoFrameModal.hide();
+                    resolve(frames[parseInt(checked.value)]);
+                };
+
+                const onHidden = () => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(null);
+                    }
+                    cleanup();
+                };
+
+                confirmBtn.addEventListener('click', onConfirm);
+                listEl.addEventListener('change', onChange);
+                icoFrameModalEl.addEventListener('hidden.bs.modal', onHidden);
+                icoFrameModal.show();
+            });
+        }
+
+        function showResolutionModal() {
+            return new Promise(resolve => {
+                const listEl = document.getElementById('resolutionCheckList');
+                listEl.innerHTML = '';
+
+                STANDARD_RESOLUTIONS.forEach(size => {
+                    const div = document.createElement('div');
+                    div.className = 'form-check';
+
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.className = 'form-check-input';
+                    cb.id = 'res-check-' + size;
+                    cb.value = String(size);
+                    cb.checked = false;
+
+                    const label = document.createElement('label');
+                    label.className = 'form-check-label';
+                    label.htmlFor = cb.id;
+                    label.textContent = size + 'x' + size;
+
+                    div.appendChild(cb);
+                    div.appendChild(label);
+                    listEl.appendChild(div);
+                });
+
+                const confirmBtn = document.getElementById('resolutionConfirm');
+                let settled = false;
+
+                const cleanup = () => {
+                    confirmBtn.removeEventListener('click', onConfirm);
+                    resolutionModalEl.removeEventListener('hidden.bs.modal', onHidden);
+                };
+
+                const onConfirm = () => {
+                    if (settled) return;
+                    settled = true;
+                    const checked = Array.from(listEl.querySelectorAll('input[type="checkbox"]:checked'))
+                        .map(cb => parseInt(cb.value));
+                    resolutionModal.hide();
+                    resolve(checked);
+                };
+
+                const onHidden = () => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(null);
+                    }
+                    cleanup();
+                };
+
+                confirmBtn.addEventListener('click', onConfirm);
+                resolutionModalEl.addEventListener('hidden.bs.modal', onHidden);
+                resolutionModal.show();
+            });
+        }
+
+        async function importImages(blobs) {
+            for (const blob of blobs) {
+                const checked = await showResolutionModal();
+                if (checked === null) continue; // 取消，跳过该图片
+
+                try {
+                    const bitmap = await createImageBitmap(blob);
+                    const w = bitmap.width;
+                    const h = bitmap.height;
+                    bitmap.close();
+
+                    if (checked.length > 0) {
+                        // 勾选了分辨率：对已有项覆盖、缺项新建，不清空工作区
+                        for (const size of checked) {
+                            const resized = await resizeImage(blob, size, size);
+                            const li = ensureListItemBySize(size);
+                            setPreview(li, resized);
+                        }
+                    } else {
+                        // 未勾选：匹配标准分辨率
+                        if (w === h && STANDARD_RESOLUTIONS.indexOf(w) !== -1) {
+                            const li = ensureListItemBySize(w);
+                            // 不缩放，直接放原图
+                            setPreview(li, blob);
+                        } else {
+                            // 非标准：自定义项，不缩放
+                            const li = createListItem('', '');
+                            li.querySelector('span').textContent = '自定义';
+                            list.appendChild(li);
+                            setPreview(li, blob);
+                        }
+                    }
+                } catch (err) {
+                    console.error('处理图片失败:', err);
+                    alert('处理图片失败：' + err.message);
+                }
+            }
+        }
+
+        // ===== 导出全部（单个 ICO） =====
+        exportBtn.addEventListener('click', async function () {
+            const items = list.querySelectorAll('.list-group-item');
+            const encodeImageList = [];
+
+            for (const item of items) {
+                const img = item.querySelector('.resolution-img');
+                if (!img || img.style.display === 'none' || !img.src) continue;
+
+                try {
+                    const response = await fetch(img.src);
+                    const arrayBuffer = await response.arrayBuffer();
+                    encodeImageList.push({ buffer: arrayBuffer });
+                } catch (err) {
+                    console.error('读取图片失败:', err);
+                }
+            }
+
+            if (encodeImageList.length === 0) {
+                alert('请至少上传一张图片后再导出');
+                return;
+            }
+
+            try {
+                const icoBuffer = await ICO.encodeIco(encodeImageList);
+                const blob = new Blob([icoBuffer], { type: 'image/x-icon' });
+                download(blob, 'icon.ico', 'image/x-icon');
+            } catch (err) {
+                console.error('生成ICO失败:', err);
+                alert('生成ICO文件失败，请检查控制台错误信息');
+            }
+        });
+    </script>
+</body>
+</html>
