@@ -189,9 +189,15 @@
             img.style.display = 'block';
             const toggle = li.querySelector('[data-role="item-export-toggle"]');
             if (toggle) toggle.disabled = false;
+            createImageBitmap(blob).then(bitmap => {
+                const big = bitmap.width >= 256 || bitmap.height >= 256;
+                bitmap.close();
+                const textEl = li.querySelector('[data-role="item-png-text"]');
+                if (textEl) textEl.textContent = (big ? '不能不' : '') + '使用PNG格式';
+            }).catch(() => {});
         }
 
-        function createListItem(width, height) {
+        function createListItem(width, height) { // todo
             const li = document.createElement('li');
             li.className = 'list-group-item';
 
@@ -209,6 +215,21 @@
                 li.dataset.width = width;
                 li.dataset.height = height;
             }
+            
+            const pngLabel = document.createElement('label');
+            pngLabel.className = 'd-flex align-items-center gap-1 mb-0';
+            pngLabel.style.cursor = 'pointer';
+            const pngCb = document.createElement('input');
+            pngCb.type = 'checkbox';
+            pngCb.className = 'form-check-input mt-0';
+            pngCb.checked = width == '' || height == '' || width >= 256 || height >= 256;
+            pngCb.dataset.role = 'item-png-toggle';
+            const pngText = document.createElement('span');
+            pngText.className = 'text-nowrap small';
+            pngText.textContent = '使用PNG格式';
+            pngText.dataset.role = 'item-png-text';
+            pngLabel.append(pngCb, pngText);
+            li.appendChild(pngLabel);
 
             const actionRow = document.createElement('div');
             actionRow.className = 'd-flex align-items-center gap-2 mt-1';
@@ -259,7 +280,7 @@
             pngLi.appendChild(pngLink);
             menu.appendChild(pngLi);
 
-            // TODO: BMP 导出（浏览器无原生编码 API），暂不提供
+            // TODO: BMP 导出，使用 bmp-ts 库?
 
             exportWrap.appendChild(menu);
             actionRow.appendChild(exportWrap);
@@ -388,6 +409,11 @@
             return 'icon-' + nameSuffix;
         }
 
+        function isPngIcon(li) {
+            const cb = li.querySelector('[data-role="item-png-toggle"]');
+            return cb ? cb.checked : true;
+        }
+
         async function exportItem(li, format) {
             const img = li.querySelector('.resolution-img');
             if (!img || !img.src || img.style.display === 'none') return;
@@ -402,7 +428,7 @@
                     const blob = new Blob([arrayBuffer], { type: 'image/png' });
                     download(blob, baseName + '.png', 'image/png');
                 } else if (format === 'ico') {
-                    const icoBuffer = await ICO.encodeIco([{ buffer: arrayBuffer }]);
+                    const icoBuffer = await ICO.encodeIco([{ buffer: arrayBuffer, usePngIcon: isPngIcon(li) }]);
                     const blob = new Blob([icoBuffer], { type: 'image/x-icon' });
                     download(blob, baseName + '.ico', 'image/x-icon');
                 }
@@ -430,7 +456,7 @@
                     let data = arrayBuffer;
 
                     if (format === 'ico') {
-                        data = await ICO.encodeIco([{ buffer: arrayBuffer }]);
+                        data = await ICO.encodeIco([{ buffer: arrayBuffer, usePngIcon: isPngIcon(li) }]);
                     }
 
                     const baseName = getItemBaseName(li);
@@ -783,7 +809,7 @@
                 try {
                     const response = await fetch(img.src);
                     const arrayBuffer = await response.arrayBuffer();
-                    encodeImageList.push({ buffer: arrayBuffer });
+                    encodeImageList.push({ buffer: arrayBuffer, usePngIcon: isPngIcon(item) });
                 } catch (err) {
                     console.error('读取图片失败:', err);
                 }
